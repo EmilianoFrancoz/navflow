@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NavFlow — Experiencia de Navegación</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Variables ─── */
+    :root {
+      --bg: #060608;
+      --surface: #0e0e12;
+      --surface2: #16161c;
+      --border: rgba(255,255,255,0.07);
+      --accent: #e8ff47;
+      --accent2: #47d9ff;
+      --accent3: #ff6b47;
+      --text: #f0f0f5;
+      --muted: #8888a0;
+      --nav-h: 72px;
+      --radius: 16px;
+    }
+
+    /* ─── Reset ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ─── Scrollbar ─── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 99px; }
+
+    /* ─── Progress bar ─── */
+    #progress {
+      position: fixed; top: 0; left: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      width: 0%; z-index: 9999;
+      transition: width 0.1s linear;
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed; top: 0; width: 100%;
+      height: var(--nav-h);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 40px;
+      background: rgba(6,6,8,0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid transparent;
+      z-index: 1000;
+      transition: border-color 0.4s, background 0.4s;
+    }
+    nav.scrolled {
+      border-bottom-color: var(--border);
+      background: rgba(6,6,8,0.92);
+    }
+    .nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.3rem;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .nav-links {
+      display: flex; gap: 8px; list-style: none;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 99px;
+      transition: color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--text);
+      background: var(--surface2);
+    }
+    .nav-cta {
+      background: var(--accent) !important;
+      color: #000 !important;
+      font-weight: 600 !important;
+    }
+    .nav-cta:hover { opacity: 0.88; background: var(--accent) !important; }
+
+    /* hamburger */
+    .nav-burger {
+      display: none;
+      flex-direction: column; gap: 5px;
+      cursor: pointer; padding: 8px;
+      background: none; border: none;
+    }
+    .nav-burger span {
+      display: block; width: 24px; height: 2px;
+      background: var(--text);
+      border-radius: 2px;
+      transition: transform 0.3s, opacity 0.3s;
+    }
+    .nav-burger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .nav-burger.open span:nth-child(2) { opacity: 0; }
+    .nav-burger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    /* mobile menu */
+    .mobile-menu {
+      display: none;
+      position: fixed; top: var(--nav-h); left: 0; width: 100%;
+      background: rgba(6,6,8,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 40px;
+      flex-direction: column; gap: 4px;
+      z-index: 999;
+      transform: translateY(-10px);
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+    }
+    .mobile-menu.open {
+      opacity: 1; transform: translateY(0); pointer-events: auto;
+    }
+    .mobile-menu a {
+      color: var(--text); text-decoration: none;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 1rem;
+      font-weight: 500;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .mobile-menu a:last-child { border-bottom: none; }
+
+    /* ─── Sections ─── */
+    section { padding: 120px 40px; max-width: 1200px; margin: 0 auto; }
+    .section-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; font-weight: 600;
+      color: var(--accent); letter-spacing: 2px;
+      text-transform: uppercase; margin-bottom: 20px;
+    }
+    .section-tag::before {
+      content: ''; width: 20px; height: 2px; background: var(--accent);
+    }
+
+    /* ─── HERO ─── */
+    #hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: flex-start;
+      padding-top: calc(var(--nav-h) + 60px);
+      position: relative; overflow: hidden;
+    }
+    .hero-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(232,255,71,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,255,71,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+    }
+    .hero-eyebrow {
+      font-size: 0.85rem; font-weight: 500; color: var(--muted);
+      letter-spacing: 1px; margin-bottom: 24px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .hero-eyebrow .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(232,255,71,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(232,255,71,0); }
+    }
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.8rem, 7vw, 6rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 28px;
+      max-width: 800px;
+    }
+    h1 .hl {
+      color: var(--accent);
+      position: relative;
+      display: inline-block;
+    }
+    h1 .hl::after {
+      content: '';
+      position: absolute; bottom: -4px; left: 0; right: 0; height: 3px;
+      background: var(--accent);
+      transform: scaleX(0); transform-origin: left;
+      animation: underline 0.8s 0.6s cubic-bezier(.16,1,.3,1) forwards;
+    }
+    @keyframes underline { to { transform: scaleX(1); } }
+    .hero-sub {
+      font-size: 1.15rem; color: var(--muted); max-width: 520px;
+      line-height: 1.7; margin-bottom: 44px;
+    }
+    .hero-actions {
+      display: flex; gap: 16px; flex-wrap: wrap;
+    }
+    .btn {
+      padding: 14px 28px; border-radius: 99px;
+      font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      border: none; transition: all 0.25s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary {
+      background: var(--accent); color: #000;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(232,255,71,0.3); }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: rgba(255,255,255,0.2); background: var(--surface); transform: translateY(-2px); }
+
+    .hero-stats {
+      display: flex; gap: 48px; margin-top: 72px;
+      padding-top: 48px; border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .hero-stat span {
+      font-family: 'Syne', sans-serif;
+      font-size: 2.4rem; font-weight: 800;
+      color: var(--accent); display: block;
+    }
+    .hero-stat p { font-size: 0.85rem; color: var(--muted); }
+
+    /* Floating badge */
+    .hero-badge {
+      position: absolute; right: 0; top: 50%;
+      transform: translateY(-50%);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 260px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .badge-item {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .badge-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0;
+    }
+    .badge-item p { font-size: 0.8rem; line-height: 1.4; color: var(--muted); }
+    .badge-item strong { color: var(--text); display: block; font-size: 0.88rem; }
+
+    /* ─── FEATURES ─── */
+    #features { scroll-margin-top: var(--nav-h); }
+    .features-header {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 60px; align-items: end; margin-bottom: 64px;
+    }
+    h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -1.5px;
+    }
+    .features-sub { color: var(--muted); font-size: 1rem; line-height: 1.7; }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      background: var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .feature-card {
+      background: var(--surface);
+      padding: 36px 32px;
+      transition: background 0.3s;
+      cursor: default;
+    }
+    .feature-card:hover { background: var(--surface2); }
+    .feature-card:first-child { border-radius: var(--radius) 0 0 0; }
+    .feature-card:nth-child(3) { border-radius: 0 var(--radius) 0 0; }
+    .feature-card:nth-child(4) { border-radius: 0 0 0 var(--radius); }
+    .feature-card:last-child { border-radius: 0 0 var(--radius) 0; }
+    .feature-icon {
+      width: 48px; height: 48px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; margin-bottom: 20px;
+    }
+    .feature-card h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .feature-card p { font-size: 0.88rem; color: var(--muted); line-height: 1.65; }
+
+    /* ─── HOW IT WORKS ─── */
+    #how { scroll-margin-top: var(--nav-h); }
+    .steps {
+      display: flex; flex-direction: column; gap: 2px;
+      background: var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      margin-top: 56px;
+    }
+    .step {
+      background: var(--surface);
+      padding: 36px 40px;
+      display: grid; grid-template-columns: 64px 1fr auto;
+      gap: 28px; align-items: center;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .step:hover { background: var(--surface2); }
+    .step-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 3rem; font-weight: 800;
+      color: var(--border); line-height: 1;
+      transition: color 0.3s;
+    }
+    .step:hover .step-num { color: var(--accent); }
+    .step h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 6px;
+    }
+    .step p { font-size: 0.88rem; color: var(--muted); }
+    .step-tag {
+      padding: 6px 14px; border-radius: 99px;
+      font-size: 0.75rem; font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ─── DEMO / TABS ─── */
+    #demo { scroll-margin-top: var(--nav-h); }
+    .tabs {
+      display: flex; gap: 4px;
+      background: var(--surface);
+      border-radius: 99px;
+      padding: 4px;
+      width: fit-content;
+      margin-bottom: 40px;
+    }
+    .tab-btn {
+      padding: 10px 22px; border-radius: 99px;
+      border: none; background: none;
+      color: var(--muted); font-size: 0.9rem; font-weight: 500;
+      cursor: pointer; transition: all 0.25s;
+    }
+    .tab-btn.active {
+      background: var(--accent); color: #000;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .demo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .demo-header {
+      padding: 16px 20px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .demo-dots { display: flex; gap: 6px; }
+    .demo-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+    }
+    .demo-url {
+      flex: 1; background: var(--bg);
+      border-radius: 6px; padding: 6px 14px;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .demo-body { padding: 32px; }
+
+    /* Navbar demo */
+    .demo-nav {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .demo-nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; color: var(--accent); font-size: 1rem;
+    }
+    .demo-nav-items { display: flex; gap: 4px; }
+    .demo-nav-item {
+      padding: 6px 14px; border-radius: 99px;
+      font-size: 0.78rem; color: var(--muted); cursor: pointer;
+      transition: all 0.2s;
+    }
+    .demo-nav-item:hover, .demo-nav-item.active {
+      background: var(--surface2); color: var(--text);
+    }
+
+    /* Card demo */
+    .demo-cards-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    }
+    .demo-mini-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+      cursor: pointer; transition: all 0.3s;
+      position: relative; overflow: hidden;
+    }
+    .demo-mini-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 32px rgba(232,255,71,0.1);
+    }
+    .demo-mini-card .thumb {
+      height: 80px; border-radius: 8px; margin-bottom: 14px;
+    }
+    .demo-mini-card h4 { font-size: 0.88rem; font-weight: 600; margin-bottom: 4px; }
+    .demo-mini-card p { font-size: 0.78rem; color: var(--muted); }
+
+    /* Form demo */
+    .demo-form { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+    .form-group input, .form-group select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px;
+      color: var(--text); font-size: 0.9rem;
+      outline: none; transition: border-color 0.2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(232,255,71,0.1);
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* ─── TESTIMONIALS ─── */
+    #testimonials { scroll-margin-top: var(--nav-h); }
+    .testi-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+      margin-top: 56px;
+    }
+    .testi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 32px;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+    .testi-card:hover { border-color: rgba(255,255,255,0.15); transform: translateY(-4px); }
+    .testi-stars { color: var(--accent); font-size: 0.85rem; letter-spacing: 2px; margin-bottom: 16px; }
+    .testi-text { font-size: 0.95rem; line-height: 1.7; color: var(--muted); margin-bottom: 24px; }
+    .testi-text em { color: var(--text); font-style: normal; }
+    .testi-author { display: flex; align-items: center; gap: 12px; }
+    .testi-avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+    }
+    .testi-author strong { display: block; font-size: 0.88rem; }
+    .testi-author span { font-size: 0.78rem; color: var(--muted); }
+
+    /* ─── CTA ─── */
+    #cta { scroll-margin-top: var(--nav-h); }
+    .cta-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 80px 60px;
+      text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .cta-box::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 60% at 50% 0%, rgba(232,255,71,0.06), transparent);
+      pointer-events: none;
+    }
+    .cta-box h2 { margin-bottom: 16px; }
+    .cta-box p { color: var(--muted); max-width: 480px; margin: 0 auto 40px; font-size: 1rem; }
+    .cta-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px;
+      display: flex; justify-content: space-between; align-items: center;
+      max-width: 1200px; margin: 0 auto;
+      flex-wrap: wrap; gap: 20px;
+    }
+    .footer-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; color: var(--accent); font-size: 1.1rem;
+    }
+    .footer-links { display: flex; gap: 24px; }
+    .footer-links a {
+      color: var(--muted); text-decoration: none;
+      font-size: 0.85rem; transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy { font-size: 0.8rem; color: var(--muted); }
+
+    /* ─── Scroll reveal ─── */
+    .reveal {
+      opacity: 0; transform: translateY(32px);
+      transition: opacity 0.7s cubic-bezier(.16,1,.3,1), transform 0.7s cubic-bezier(.16,1,.3,1);
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    .reveal-delay-1 { transition-delay: 0.1s; }
+    .reveal-delay-2 { transition-delay: 0.2s; }
+    .reveal-delay-3 { transition-delay: 0.3s; }
+    .reveal-delay-4 { transition-delay: 0.4s; }
+    .reveal-delay-5 { transition-delay: 0.5s; }
+
+    /* ─── Tooltip ─── */
+    [data-tooltip] { position: relative; cursor: pointer; }
+    [data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute; bottom: calc(100% + 8px); left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: var(--text); color: var(--bg);
+      padding: 6px 12px; border-radius: 6px;
+      font-size: 0.78rem; font-weight: 500;
+      white-space: nowrap; pointer-events: none;
+      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+    }
+    [data-tooltip]:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ─── Toast ─── */
+    #toast {
+      position: fixed; bottom: 32px; right: 32px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 22px;
+      font-size: 0.88rem; font-weight: 500;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+      z-index: 9998;
+      transform: translateY(20px); opacity: 0;
+      transition: all 0.4s cubic-bezier(.16,1,.3,1);
+      pointer-events: none;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast .toast-icon { color: var(--accent); font-size: 1rem; }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 900px) {
+      nav { padding: 0 24px; }
+      .nav-links { display: none; }
+      .nav-burger { display: flex; }
+      .mobile-menu { display: flex; }
+      section { padding: 80px 24px; }
+      .features-header { grid-template-columns: 1fr; gap: 20px; }
+      .features-grid { grid-template-columns: 1fr 1fr; }
+      .hero-badge { display: none; }
+      .hero-stats { gap: 32px; }
+      .testi-grid { grid-template-columns: 1fr; }
+      .demo-cards-grid { grid-template-columns: 1fr 1fr; }
+      .cta-box { padding: 50px 28px; }
+      footer { padding: 32px 24px; }
+    }
+    @media (max-width: 600px) {
+      h1 { letter-spacing: -1px; }
+      .features-grid { grid-template-columns: 1fr; }
+      .step { grid-template-columns: 48px 1fr; }
+      .step-tag { display: none; }
+      .demo-cards-grid { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .tabs { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Progress bar -->
+<div id="progress"></div>
+
+<!-- Toast -->
+<div id="toast">
+  <span class="toast-icon">✓</span>
+  <span id="toast-msg">¡Acción realizada!</span>
+</div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a class="nav-logo" href="#hero">NavFlow</a>
+  <ul class="nav-links">
+    <li><a href="#features">Características</a></li>
+    <li><a href="#how">Cómo funciona</a></li>
+    <li><a href="#demo">Demo</a></li>
+    <li><a href="#testimonials">Reseñas</a></li>
+    <li><a href="#cta" class="nav-cta">Empezar →</a></li>
+  </ul>
+  <button class="nav-burger" id="burger" aria-label="Menú">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<!-- Mobile menu -->
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#features" onclick="closeMobile()">Características <span>→</span></a>
+  <a href="#how" onclick="closeMobile()">Cómo funciona <span>→</span></a>
+  <a href="#demo" onclick="closeMobile()">Demo <span>→</span></a>
+  <a href="#testimonials" onclick="closeMobile()">Reseñas <span>→</span></a>
+  <a href="#cta" onclick="closeMobile()">Empezar →</a>
+</div>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-eyebrow">
+    <span class="dot"></span> Interfaz de próxima generación
+  </div>
+  <h1>
+    Diseña experiencias<br>
+    de navegación <span class="hl">memorables</span>
+  </h1>
+  <p class="hero-sub">
+    Un sistema completo de componentes UI pensado para ofrecer fluidez, accesibilidad y estética en cada interacción del usuario.
+  </p>
+  <div class="hero-actions">
+    <a href="#demo" class="btn btn-primary">Ver demo en vivo</a>
+    <a href="#features" class="btn btn-secondary">Explorar características</a>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat"><span>98%</span><p>Satisfacción de usuarios</p></div>
+    <div class="hero-stat"><span>0.3s</span><p>Tiempo de carga promedio</p></div>
+    <div class="hero-stat"><span>AA</span><p>Accesibilidad WCAG</p></div>
+    <div class="hero-stat"><span>12k+</span><p>Proyectos activos</p></div>
+  </div>
+
+  <!-- Floating badge -->
+  <div class="hero-badge">
+    <div class="badge-item">
+      <div class="badge-icon" style="background:rgba(232,255,71,0.12);">🧭</div>
+      <div>
+        <strong>Navegación intuitiva</strong>
+        <p>Menús, breadcrumbs y tabs con fluidez total</p>
+      </div>
+    </div>
+    <div class="badge-item">
+      <div class="badge-icon" style="background:rgba(71,217,255,0.12);">⚡</div>
+      <div>
+        <strong>Micro-interacciones</strong>
+        <p>Feedback visual en cada acción</p>
+      </div>
+    </div>
+    <div class="badge-item">
+      <div class="badge-icon" style="background:rgba(255,107,71,0.12);">📱</div>
+      <div>
+        <strong>Diseño adaptable</strong>
+        <p>Optimizado para todos los dispositivos</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="features-header reveal">
+    <div>
+      <div class="section-tag">Características</div>
+      <h2>Todo lo que necesita una interfaz moderna</h2>
+    </div>
+    <p class="features-sub">Componentes pensados para que el usuario siempre sepa dónde está, a dónde puede ir y qué acaba de hacer.</p>
+  </div>
+
+  <div class="features-grid">
+    <div class="feature-card reveal reveal-delay-1">
+      <div class="feature-icon" style="background:rgba(232,255,71,0.1);">🧭</div>
+      <h3>Barra de navegación adaptativa</h3>
+      <p>Cambia de apariencia al hacer scroll, con indicadores de sección activa y menú hamburguesa para móvil.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-2">
+      <div class="feature-icon" style="background:rgba(71,217,255,0.1);">⬆️</div>
+      <h3>Indicador de progreso</h3>
+      <p>Barra de lectura en tiempo real que le dice al usuario cuánto falta de la página actual.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-3">
+      <div class="feature-icon" style="background:rgba(255,107,71,0.1);">🪟</div>
+      <h3>Sistema de pestañas (Tabs)</h3>
+      <p>Organiza el contenido en vistas intercambiables sin recargar la página, con transición suave.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-4">
+      <div class="feature-icon" style="background:rgba(180,71,255,0.1);">💬</div>
+      <h3>Notificaciones Toast</h3>
+      <p>Feedback no intrusivo ante cualquier acción: guardado, error, o confirmación. Auto-desaparece.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-5">
+      <div class="feature-icon" style="background:rgba(71,255,147,0.1);">🔍</div>
+      <h3>Tooltips contextuales</h3>
+      <p>Información adicional accesible al pasar el cursor, sin saturar la interfaz principal.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-1">
+      <div class="feature-icon" style="background:rgba(255,215,71,0.1);">✨</div>
+      <h3>Animaciones de revelado</h3>
+      <p>Elementos que aparecen suavemente al entrar al viewport, guiando la atención del usuario.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="reveal">
+    <div class="section-tag">Proceso</div>
+    <h2>Cómo funciona la experiencia</h2>
+  </div>
+
+  <div class="steps reveal">
+    <div class="step">
+      <div class="step-num">01</div>
+      <div>
+        <h3>El usuario llega a la página</h3>
+        <p>La barra de progreso inicia, los elementos se revelan con animación escalonada y la navegación se posiciona lista.</p>
+      </div>
+      <span class="step-tag" style="background:rgba(232,255,71,0.1);color:var(--accent);">Carga</span>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <div>
+        <h3>Navegación entre secciones</h3>
+        <p>El scroll suave lleva al usuario a cada sección, la navbar detecta cuál está activa y la barra de progreso avanza.</p>
+      </div>
+      <span class="step-tag" style="background:rgba(71,217,255,0.1);color:var(--accent2);">Scroll</span>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <div>
+        <h3>Interacción con componentes</h3>
+        <p>Tabs, tarjetas y formularios responden con micro-animaciones, tooltips y validación visual inmediata.</p>
+      </div>
+      <span class="step-tag" style="background:rgba(255,107,71,0.1);color:var(--accent3);">Interacción</span>
+    </div>
+    <div class="step">
+      <div class="step-num">04</div>
+      <div>
+        <h3>Confirmación y feedback</h3>
+        <p>Cada acción importante genera un toast que aparece en la esquina, confirmando el éxito sin interrumpir el flujo.</p>
+      </div>
+      <span class="step-tag" style="background:rgba(71,255,147,0.1);color:#47ff93;">Feedback</span>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section id="demo">
+  <div class="reveal">
+    <div class="section-tag">Demostración</div>
+    <h2>Prueba los componentes</h2>
+  </div>
+
+  <div class="tabs reveal">
+    <button class="tab-btn active" onclick="switchTab('nav')">Navegación</button>
+    <button class="tab-btn" onclick="switchTab('cards')">Tarjetas</button>
+    <button class="tab-btn" onclick="switchTab('forms')">Formulario</button>
+  </div>
+
+  <!-- Tab: Nav -->
+  <div id="tab-nav" class="tab-panel active">
+    <div class="demo-card reveal">
+      <div class="demo-header">
+        <div class="demo-dots">
+          <div class="demo-dot" style="background:#ff6059;"></div>
+          <div class="demo-dot" style="background:#febc2e;"></div>
+          <div class="demo-dot" style="background:#28c840;"></div>
+        </div>
+        <div class="demo-url">navflow.app/inicio</div>
+      </div>
+      <div class="demo-body">
+        <div class="demo-nav">
+          <div class="demo-nav-logo">NavFlow</div>
+          <div class="demo-nav-items">
+            <div class="demo-nav-item active">Inicio</div>
+            <div class="demo-nav-item">Productos</div>
+            <div class="demo-nav-item">Blog</div>
+            <div class="demo-nav-item">Contacto</div>
+          </div>
+        </div>
+        <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px;">Haz clic en los elementos del menú de arriba para cambiar la sección activa:</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" style="font-size:0.82rem;padding:10px 20px;" onclick="demoNavClick(this,'Inicio')">Inicio</button>
+          <button class="btn btn-secondary" style="font-size:0.82rem;padding:10px 20px;" onclick="demoNavClick(this,'Productos')">Productos</button>
+          <button class="btn btn-secondary" style="font-size:0.82rem;padding:10px 20px;" onclick="demoNavClick(this,'Blog')">Blog</button>
+          <button class="btn btn-secondary" style="font-size:0.82rem;padding:10px 20px;" onclick="demoNavClick(this,'Contacto')">Contacto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Cards -->
+  <div id="tab-cards" class="tab-panel">
+    <div class="demo-card reveal">
+      <div class="demo-header">
+        <div class="demo-dots">
+          <div class="demo-dot" style="background:#ff6059;"></div>
+          <div class="demo-dot" style="background:#febc2e;"></div>
+          <div class="demo-dot" style="background:#28c840;"></div>
+        </div>
+        <div class="demo-url">navflow.app/productos</div>
+      </div>
+      <div class="demo-body">
+        <p style="color:var(--muted);font-size:0.88rem;margin-bottom:20px;">Pasa el cursor sobre las tarjetas para ver las micro-interacciones:</p>
+        <div class="demo-cards-grid">
+          <div class="demo-mini-card" onclick="showToast('Tarjeta \'Diseño\' seleccionada')">
+            <div class="thumb" style="background:linear-gradient(135deg,rgba(232,255,71,0.2),rgba(71,217,255,0.2));"></div>
+            <h4>Diseño UI</h4>
+            <p>Componentes visuales</p>
+          </div>
+          <div class="demo-mini-card" onclick="showToast('Tarjeta \'Interacción\' seleccionada')">
+            <div class="thumb" style="background:linear-gradient(135deg,rgba(255,107,71,0.2),rgba(180,71,255,0.2));"></div>
+            <h4>Interacción</h4>
+            <p>Animaciones y feedback</p>
+          </div>
+          <div class="demo-mini-card" onclick="showToast('Tarjeta \'Responsive\' seleccionada')">
+            <div class="thumb" style="background:linear-gradient(135deg,rgba(71,255,147,0.2),rgba(232,255,71,0.2));"></div>
+            <h4>Responsive</h4>
+            <p>Diseño adaptable</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Forms -->
+  <div id="tab-forms" class="tab-panel">
+    <div class="demo-card reveal">
+      <div class="demo-header">
+        <div class="demo-dots">
+          <div class="demo-dot" style="background:#ff6059;"></div>
+          <div class="demo-dot" style="background:#febc2e;"></div>
+          <div class="demo-dot" style="background:#28c840;"></div>
+        </div>
+        <div class="demo-url">navflow.app/registro</div>
+      </div>
+      <div class="demo-body">
+        <div class="demo-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nombre</label>
+              <input type="text" placeholder="Ana" />
+            </div>
+            <div class="form-group">
+              <label>Apellido</label>
+              <input type="text" placeholder="García" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Correo electrónico</label>
+            <input type="email" placeholder="ana@ejemplo.com" />
+          </div>
+          <div class="form-group">
+            <label>Rol</label>
+            <select>
+              <option>Diseñador/a UI</option>
+              <option>Desarrollador/a Front-end</option>
+              <option>Product Manager</option>
+              <option>Otro</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" style="width:fit-content;" onclick="showToast('¡Formulario enviado correctamente!')">Enviar formulario →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section id="testimonials">
+  <div class="reveal">
+    <div class="section-tag">Reseñas</div>
+    <h2>Lo que dicen los equipos<br>que ya lo usan</h2>
+  </div>
+
+  <div class="testi-grid">
+    <div class="testi-card reveal reveal-delay-1">
+      <div class="testi-stars">★★★★★</div>
+      <p class="testi-text">"La <em>experiencia de navegación</em> mejoró notablemente. Los usuarios ahora encuentran lo que buscan en mucho menos tiempo."</p>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(232,255,71,0.15);color:var(--accent);">CM</div>
+        <div><strong>Carlos M.</strong><span>Lead UX, Fintech Co.</span></div>
+      </div>
+    </div>
+    <div class="testi-card reveal reveal-delay-2">
+      <div class="testi-stars">★★★★★</div>
+      <p class="testi-text">"Implementamos el <em>sistema de tabs y toasts</em> en una semana. El feedback de usuarios fue inmediatamente positivo."</p>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(71,217,255,0.15);color:var(--accent2);">LR</div>
+        <div><strong>Laura R.</strong><span>Frontend Dev, SaaS Startup</span></div>
+      </div>
+    </div>
+    <div class="testi-card reveal reveal-delay-3">
+      <div class="testi-stars">★★★★★</div>
+      <p class="testi-text">"Las <em>animaciones de revelado</em> le dieron una sensación premium a nuestra app sin necesidad de recursos extra."</p>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(255,107,71,0.15);color:var(--accent3);">JP</div>
+        <div><strong>Jorge P.</strong><span>Product Manager, E-commerce</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section id="cta">
+  <div class="cta-box reveal">
+    <div class="section-tag" style="justify-content:center;">Empieza hoy</div>
+    <h2>Tu interfaz, <span style="color:var(--accent)">rediseñada</span></h2>
+    <p>Adopta estos patrones de navegación y transforma la experiencia de tus usuarios desde el primer clic.</p>
+    <div class="cta-actions">
+      <button class="btn btn-primary" onclick="showToast('¡Bienvenido/a a NavFlow! 🎉')" data-tooltip="Sin tarjeta de crédito">
+        Crear cuenta gratis
+      </button>
+      <a href="#demo" class="btn btn-secondary">Ver demo primero</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">NavFlow</div>
+  <div class="footer-links">
+    <a href="#features">Características</a>
+    <a href="#how">Proceso</a>
+    <a href="#demo">Demo</a>
+    <a href="#cta">Contacto</a>
+  </div>
+  <div class="footer-copy">© 2026 NavFlow · Diseño UI/UX</div>
+</footer>
+
+<script>
+  // ─── Progress bar ───
+  window.addEventListener('scroll', () => {
+    const scrollTop = window.scrollY;
+    const docH = document.body.scrollHeight - window.innerHeight;
+    document.getElementById('progress').style.width = (scrollTop / docH * 100) + '%';
+
+    // Navbar scrolled state
+    document.getElementById('navbar').classList.toggle('scrolled', scrollTop > 10);
+
+    // Active nav link
+    const sections = ['hero','features','how','demo','testimonials','cta'];
+    const links = document.querySelectorAll('.nav-links a');
+    let current = '';
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && window.scrollY >= el.offsetTop - 120) current = id;
+    });
+    links.forEach(a => {
+      const href = a.getAttribute('href').replace('#','');
+      a.classList.toggle('active', href === current);
+    });
+  });
+
+  // ─── Burger menu ───
+  const burger = document.getElementById('burger');
+  const mobileMenu = document.getElementById('mobileMenu');
+  burger.addEventListener('click', () => {
+    burger.classList.toggle('open');
+    mobileMenu.classList.toggle('open');
+  });
+  function closeMobile() {
+    burger.classList.remove('open');
+    mobileMenu.classList.remove('open');
+  }
+
+  // ─── Scroll reveal ───
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // ─── Tabs ───
+  function switchTab(id) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    event.currentTarget.classList.add('active');
+  }
+
+  // ─── Toast ───
+  let toastTimer;
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // ─── Demo nav ───
+  function demoNavClick(btn, section) {
+    document.querySelectorAll('.demo-nav-item').forEach(i => i.classList.remove('active'));
+    const items = document.querySelectorAll('.demo-nav-item');
+    const map = { Inicio: 0, Productos: 1, Blog: 2, Contacto: 3 };
+    items[map[section]].classList.add('active');
+    // all btn secondary except this
+    document.querySelectorAll('.demo-body .btn').forEach(b => {
+      b.className = 'btn btn-secondary';
+      b.style.fontSize = '0.82rem';
+      b.style.padding = '10px 20px';
+    });
+    btn.className = 'btn btn-primary';
+    btn.style.fontSize = '0.82rem';
+    btn.style.padding = '10px 20px';
+    showToast('Sección "' + section + '" activada');
+  }
+</script>
+</body>
+</html>
